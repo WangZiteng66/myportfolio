@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="王子腾的作品集：生产数据合表、工作台，以及它们解决实际生产问题的思路。">
+  <title>作品 | 王子腾</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <header class="site-header">
+    <nav class="nav container" aria-label="主导航">
+      <a class="brand" href="index.html">王子腾<span>.</span></a>
+      <button class="nav-toggle" id="navToggle" aria-label="展开导航" aria-expanded="false">☰</button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="index.html">首页</a></li>
+        <li><a class="active" href="works.html">作品</a></li>
+        <li><a href="index.html#about">关于</a></li>
+        <li><a href="mailto:w2878610878@qq.com">联系</a></li>
+        <li><a href="https://github.com/WangZiteng66" target="_blank" rel="noopener">GitHub ↗</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-head container">
+      <p class="eyebrow">WORKS</p>
+      <h1>作品集<span class="dot">.</span></h1>
+      <p class="page-desc">这些都是从实际生产问题出发做的小工具。它们不追求功能堆砌，只解决眼前真实存在的麻烦。</p>
+    </section>
+
+    <section class="container works-list">
+      <!-- 作品一 -->
+      <article class="work-item" id="data-merge">
+        <div class="work-image">
+          <img src="images/work-merge.svg" alt="生产数据合表界面预览">
+        </div>
+        <div class="work-content">
+          <span class="tag">效率工具 · 数据分析</span>
+          <h2>生产数据合表</h2>
+          <p>把多张 Excel 按共有字段自动汇总成一张表，全程在浏览器本地完成，数据不上传，隐私有保障。</p>
+          <h3>做了什么</h3>
+          <ul class="feature-list">
+            <li>自动识别各张表的列标题，把来源字段列出来供选择</li>
+            <li>按共有基准字段（默认「母猪耳号」）汇总，支持按场区、生产批次分组</li>
+            <li>预览合并结果后直接导出 Excel，整个过程无需上传到服务器</li>
+            <li>单个 HTML 文件即可运行，不用安装任何软件或依赖</li>
+          </ul>
+          <div class="work-actions">
+            <a class="btn btn-primary" href="demo/index.html">在线体验 →</a>
+            <a class="btn btn-ghost" href="index.html#about">了解我</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- 作品二 -->
+      <article class="work-item reverse" id="workbench">
+        <div class="work-image">
+          <img src="images/work-workbench.png" alt="工作台网站界面截图">
+        </div>
+        <div class="work-content">
+          <span class="tag">Web 应用 · 生产管理</span>
+          <h2>工作台</h2>
+          <p>把场区日常运营的待办、日报进度和指标异常集中到一个页面，打开就知道今天该处理什么。</p>
+          <h3>做了什么</h3>
+          <ul class="feature-list">
+            <li>待办事项按场区集中整理，处理进度一眼可见</li>
+            <li>日报上报状态与上报时间汇总展示，缺报、迟报快速定位</li>
+            <li>指标异常自动提示，并可记录整改与待验收事项</li>
+            <li>用网页承载日常管理流程，减少群消息里来回翻找</li>
+          </ul>
+          <div class="work-actions">
+            <a class="btn btn-primary" href="https://aerial-polo-731fz.drophtml.run/" target="_blank" rel="noopener">访问网站 ↗</a>
+            <a class="btn btn-ghost" href="mailto:w2878610878@qq.com">聊聊这个作品</a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="container contact-cta">
+      <h2>有什么想法，欢迎聊聊</h2>
+      <p>如果你也在被重复的数据整理工作困扰，或者想交流工具怎么做，随时联系我。</p>
+      <a class="btn btn-primary" href="mailto:w2878610878@qq.com">发邮件给我 →</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span id="year">2026</span> 王子腾. 保留所有权利.</p>
+      <p class="footer-links">
+        <a href="mailto:w2878610878@qq.com">邮件联系</a>
+        <a href="https://github.com/WangZiteng66" target="_blank" rel="noopener">GitHub</a>
+        <a href="#top">回到顶部 ↑</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

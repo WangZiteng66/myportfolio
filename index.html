@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生产数据合表</title>
+<style>
+:root{font:15px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:#182e2b;background:#f2f5f2;--line:#d9e4dd;--green:#12604a;--muted:#51655e}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.5}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #429c8b;outline-offset:2px}
+.top{background:#173d34;color:white;padding:20px 24px 24px}.top-inner,main{max-width:1220px;margin:auto}.top-inner{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}.top p{margin:3px 0 0;color:#d0e5d9}.top small{font-size:13px;color:#d0e5d9}h1{margin:0;font-size:32px;letter-spacing:.03em}h2{font-size:20px;margin:0}h3{font-size:15px;margin:0}p{margin:7px 0}.hint{color:var(--muted);font-size:13px}main{padding:22px 24px 50px}.panel{border:1px solid var(--line);background:white;border-radius:14px;padding:19px;min-width:0}.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{background:white;color:#23423a;border:1px solid #c7d7ce;border-radius:8px;padding:8px 13px;font-weight:600}.primary{background:var(--green);color:white;border-color:var(--green)}.btn:hover:not(:disabled){box-shadow:0 1px 4px #173d342b}.quiet{border:0;background:none;color:var(--green);font-size:13px;padding:3px 6px}.layout{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}.panel + .result{margin-top:16px}.source{border:1px solid var(--tint);border-left:4px solid var(--accent);background:var(--pale);border-radius:8px;margin-top:10px;padding:10px 12px}.filename{overflow-wrap:anywhere}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.chip{background:var(--pale);border:1px solid var(--tint);color:#20352e;border-radius:6px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere}.source .chip{background:white}.chip[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}.picked{border-left:3px solid var(--accent);font-size:13px}.drop{border:1px dashed #9bb6a9;border-radius:9px;padding:10px;margin-top:9px;min-height:76px}.drop.active,.drop.over{background:#edf7f1;border-color:#247b60}.drop h3 button{color:inherit;background:transparent;border:0;padding:0;font-weight:700}.drop h3 button[aria-pressed=true]{color:var(--green);text-decoration:underline;text-underline-offset:3px}.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+input[type=text],select{border:1px solid #bbccc2;border-radius:6px;padding:5px 7px;max-width:100%;background:#fff;color:inherit}input[type=number]{width:65px;padding:3px;color:inherit}.report{white-space:pre-line;color:#763a15;background:#fff5e9;border-radius:8px;padding:8px 11px;font-size:13px;overflow-wrap:anywhere}.empty{padding:22px 12px;text-align:center;background:#f5f8f5;border-radius:9px;margin-top:12px}.group{padding-top:10px}.group-row{border-top:1px solid var(--line);padding-top:7px;margin-top:7px}.table-wrap{max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:9px}table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-size:14px}th,td{padding:8px 11px;border-bottom:1px solid var(--line);border-right:1px solid #edf1ed;white-space:nowrap}th{background:#e6eee7;position:sticky;top:0;z-index:1}td:last-child{color:#775127;white-space:normal;min-width:170px}tbody tr:nth-child(even){background:#f7faf8}.table-blank{background:#fff3e1}summary{cursor:pointer;color:var(--green);font-weight:600}.result{margin-top:16px}.pagination{justify-content:flex-end}.num{font-variant-numeric:tabular-nums}small{color:var(--muted)}[hidden]{display:none!important}@media(max-width:760px){main{padding:12px}.panel{padding:13px}.layout{grid-template-columns:1fr}.top{padding:15px}.top h1{font-size:27px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-inner"><div><h1>生产数据合表</h1><p>把多张 Excel 按母猪耳号汇总到一张表</p></div><small>文件在本机浏览器内处理</small></div></header>
+<main>
+<section class="panel" id="import">
+  <div class="bar"><h2>导入 Excel</h2><div class="actions"><button class="btn" id="sample">试用示例</button><button class="btn primary" id="choose">选择文件</button><input id="files" type="file" accept=".xlsx" multiple hidden></div></div>
+  <p class="hint">可一次选择多个 .xlsx 文件，也可拖到这里。每个工作表会单独显示。</p>
+  <div class="report" id="import-status" role="status" hidden></div>
+</section>
+<div class="layout">
+  <section class="panel">
+    <div class="bar"><h2>来源字段</h2><button class="quiet" id="clear" hidden>清空文件</button></div>
+    <p class="hint">点击色块添加到当前选择区，也可以直接拖入右边的选择区。</p>
+    <div id="sources"></div>
+  </section>
+  <section class="panel">
+    <h2>匹配设置</h2>
+    <div id="keys" class="drop active" data-zone="keys"></div>
+    <div id="metrics" class="drop" data-zone="metrics"></div>
+    <label class="line hint">首列名称 <input type="text" id="key-title" value="母猪耳号" maxlength="100"></label>
+    <details class="group" id="group">
+      <summary>按场区或生产批次分组</summary>
+      <p class="hint">同一耳号可能在多个场区或批次出现时，勾选分组维度并为参与合并的表指定对应列。分组字段会保留在结果中。</p>
+      <div class="line"><label><input type="checkbox" id="site"> 场区</label><label><input type="checkbox" id="batch"> 生产批次</label></div>
+      <div id="group-fields"></div>
+    </details>
+    <div class="report" id="merge-status" role="status" hidden></div>
+    <div class="line"><button id="merge" class="btn primary" disabled>确定并预览</button></div>
+  </section>
+</div>
+<section class="panel result" id="result" hidden>
+  <div class="bar"><div><h2>汇总结果</h2><p class="hint num" id="stats"></p></div><button class="btn primary" id="export">下载 Excel</button></div>
+  <div class="report" id="result-status" role="status" hidden></div>
+  <div class="table-wrap" tabindex="0" aria-label="汇总数据"><table id="preview"></table></div>
+  <div class="line pagination"><button class="btn" id="prev">上一页</button><span id="page-number" class="hint"></span><button class="btn" id="next">下一页</button></div>
+</section>
+</main>
+<script>const utf8 = new TextEncoder();
+const textDecoder = new TextDecoder();
+const crcTable = Array.from({length:256}, (_, i) => {
+  for (let bit = 0; bit < 8; bit++) i = (i >>> 1) ^ (i & 1 ? 0xedb88320 : 0);
+  return i >>> 0;
+});
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+  return (crc ^ 0xffffffff) >>> 0;
+}
+async function transformZip(bytes, mode) {
+  const stream = mode === 'read' ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw');
+  const data = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(data).arrayBuffer());
+}
+class ZipPackage {
+  constructor() { this.entries = new Map(); }
+  static async load(buffer) {
+    const zip = new ZipPackage();
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    const invalid = () => Error('无法打开 .xlsx。请确认文件完整且未加密。');
+    let end = bytes.length - 22;
+    while (end >= Math.max(0, bytes.length - 65557)) {
+      if (view.getUint32(end, true) === 0x06054b50 && end + 22 + view.getUint16(end + 20, true) === bytes.length) break;
+      end--;
+    }
+    if (end < Math.max(0, bytes.length - 65557)) throw invalid();
+    const count = view.getUint16(end + 10, true);
+    let offset = view.getUint32(end + 16, true);
+    if (view.getUint16(end + 4, true) || view.getUint16(end + 6, true) || offset > end || count === 65535) throw invalid();
+    for (let i = 0; i < count; i++) {
+      if (offset + 46 > end || view.getUint32(offset, true) !== 0x02014b50) throw invalid();
+      const flags = view.getUint16(offset + 8, true);
+      const method = view.getUint16(offset + 10, true);
+      const checksum = view.getUint32(offset + 16, true);
+      const packed = view.getUint32(offset + 20, true);
+      const size = view.getUint32(offset + 24, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const name = textDecoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+      const local = view.getUint32(offset + 42, true);
+      offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+      if ((flags & 1) || local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) throw invalid();
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      if (start + packed > bytes.length || size === 0xffffffff) throw invalid();
+      zip.entries.set(name, async () => {
+        const compressed = bytes.subarray(start, start + packed);
+        if (method !== 0 && method !== 8) throw Error('此文件使用了不支持的 Excel 压缩格式。');
+        const plain = method === 0 ? compressed : await transformZip(compressed, 'read');
+        if (size !== plain.length || checksum !== crc32(plain)) throw invalid();
+        return textDecoder.decode(plain);
+      });
+    }
+    return zip;
+  }
+  async read(name) { return this.entries.get(name)?.(); }
+  add(name, content) { this.entries.set(name, content); }
+  async bytes() {
+    const locals = [];
+    const directory = [];
+    let offset = 0;
+    let directoryLength = 0;
+    for (const [name, content] of this.entries) {
+      const filename = utf8.encode(name);
+      const plain = utf8.encode(content);
+      const data = await transformZip(plain, 'write');
+      const checksum = crc32(plain);
+      const local = new Uint8Array(30 + filename.length);
+      const central = new Uint8Array(46 + filename.length);
+      const a = new DataView(local.buffer);
+      const b = new DataView(central.buffer);
+      a.setUint32(0, 0x04034b50, true);
+      b.setUint32(0, 0x02014b50, true);
+      b.setUint16(4, 20, true);
+      for (const [record, shift] of [[a,0],[b,2]]) {
+        record.setUint16(4 + shift, 20, true);
+        record.setUint16(6 + shift, 0x0800, true);
+        record.setUint16(8 + shift, 8, true);
+        record.setUint16(12 + shift, 33, true);
+        record.setUint32(14 + shift, checksum, true);
+        record.setUint32(18 + shift, data.length, true);
+        record.setUint32(22 + shift, plain.length, true);
+        record.setUint16(26 + shift, filename.length, true);
+      }
+      b.setUint32(42, offset, true);
+      local.set(filename, 30);
+      central.set(filename, 46);
+      locals.push(local, data);
+      directory.push(central);
+      offset += local.length + data.length;
+      directoryLength += central.length;
+    }
+    const end = new Uint8Array(22);
+    const record = new DataView(end.buffer);
+    record.setUint32(0, 0x06054b50, true);
+    record.setUint16(8, directory.length, true);
+    record.setUint16(10, directory.length, true);
+    record.setUint32(12, directoryLength, true);
+    record.setUint32(16, offset, true);
+    return new Uint8Array(await new Blob([...locals, ...directory, end]).arrayBuffer());
+  }
+}
+</script>
+<script>const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const pkg = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const list = (node, name) => Array.from(node?.getElementsByTagNameNS('*', name) ?? []);
+const children = (node, name) => Array.from(node?.children ?? []).filter(el => el.localName === name);
+const xml = text => {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (list(doc, 'parsererror').length) throw Error('Excel 文件内部格式有误。');
+  return doc.documentElement;
+};
+const part = async (zip, name) => {
+  const content = await zip.read(name);
+  return content ? xml(content) : null;
+};
+const resolvePart = (root, target) => {
+  const pieces = (target.startsWith('/') ? target.slice(1) : root + target).split('/');
+  const normalized = [];
+  for (const piece of pieces) {
+    if (piece === '..') normalized.pop();
+    else if (piece && piece !== '.') normalized.push(piece);
+  }
+  return normalized.join('/');
+};
+const decode = value => value.replace(/_x([0-9a-f]{4})_/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
+const richText = node => decode(children(node, 't').concat(children(node, 'r').flatMap(run => children(run, 't'))).map(el => el.textContent).join(''));
+const builtinFormats = new Map([[9,'0%'],[10,'0.00%'],[14,'yyyy-mm-dd'],[15,'d-mmm-yy'],[16,'d-mmm'],[17,'mmm-yy'],[18,'h:mm AM/PM'],[19,'h:mm:ss AM/PM'],[20,'h:mm'],[21,'h:mm:ss'],[22,'yyyy-mm-dd h:mm'],[45,'mm:ss'],[46,'[h]:mm:ss'],[47,'mmss.0']]);
+const noValue = value => value == null || value === '' || (typeof value === 'string' && !value.trim());
+const display = value => value && typeof value === 'object' ? value.display : (value ?? '');
+const identifier = value => String(display(value)).trim();
+const isDateFormat = format => /[yd]/i.test(format.replace(/"[^"]*"|\\.|(\[[^\]]+\])/g, ''));
+function readableNumber(raw, format, date1904) {
+  if (!format) return Number(raw);
+  const n = Number(raw);
+  let shown = raw;
+  let excelValue = raw;
+  if (/^0{2,}$/.test(format) && /^\d+$/.test(raw)) shown = raw.padStart(format.length, '0');
+  if (/^0(?:\.0+)?%$/.test(format)) shown = (n * 100).toFixed(format.includes('.') ? format.length - 3 : 0) + '%';
+  if (isDateFormat(format)) {
+    const serial = n + (date1904 ? 1462 : 0);
+    excelValue = String(serial);
+    const date = new Date((serial - 25569) * 86400000);
+    if (Number.isFinite(date.getTime())) {
+      const iso = date.toISOString();
+      shown = /h/i.test(format) ? iso.slice(0, 16).replace('T', ' ') : iso.slice(0, 10);
+    }
+  }
+  return {number: excelValue, format, display: shown};
+}
+function columnIndex(ref) {
+  return Array.from(ref.match(/^[A-Z]+/i)?.[0] ?? '').reduce((n, char) => n * 26 + char.toUpperCase().charCodeAt(0) - 64, 0) - 1;
+}
+async function readWorkbook(file) {
+  if (!/\.xlsx$/i.test(file.name)) throw Error('请选择 .xlsx 文件。');
+  const zip = await ZipPackage.load(await file.arrayBuffer());
+  const entry = await part(zip, '_rels/.rels');
+  const office = list(entry, 'Relationship').find(node => node.getAttribute('Type').endsWith('/officeDocument'));
+  const bookPath = resolvePart('', office?.getAttribute('Target') ?? 'xl/workbook.xml');
+  const base = bookPath.slice(0, bookPath.lastIndexOf('/') + 1);
+  const bookName = bookPath.slice(base.length);
+  const [sheetBook, links] = await Promise.all([part(zip, bookPath), part(zip, base + '_rels/' + bookName + '.rels')]);
+  if (!sheetBook || !links) throw Error('无法读取工作簿。');
+  const relationships = list(links, 'Relationship');
+  const getPath = node => resolvePart(base, node.getAttribute('Target'));
+  const related = name => {
+    const node = relationships.find(link => link.getAttribute('Type').endsWith('/' + name));
+    return node ? part(zip, getPath(node)) : null;
+  };
+  const [shared, style] = await Promise.all([related('sharedStrings'), related('styles')]);
+  const strings = list(shared, 'si').map(richText);
+  const custom = new Map(list(style, 'numFmt').map(el => [Number(el.getAttribute('numFmtId')), el.getAttribute('formatCode')]));
+  const formats = children(list(style, 'cellXfs')[0], 'xf').map(el => {
+    const id = Number(el.getAttribute('numFmtId'));
+    return custom.get(id) ?? builtinFormats.get(id);
+  });
+  const date1904 = /^(1|true)$/.test(list(sheetBook, 'workbookPr')[0]?.getAttribute('date1904') ?? '');
+  return (await Promise.all(list(sheetBook, 'sheet').map(async sheet => {
+    const address = sheet.getAttributeNS(rel, 'id') || sheet.getAttribute('r:id');
+    const target = relationships.find(node => node.getAttribute('Id') === address && node.getAttribute('Type').endsWith('/worksheet'));
+    if (!target) return null;
+    const data = list(await part(zip, getPath(target)), 'sheetData')[0];
+    const rows = [];
+    let logicalRow = 0;
+    for (const row of children(data, 'row')) {
+      logicalRow = Number(row.getAttribute('r')) || logicalRow + 1;
+      const values = [];
+      let column = -1;
+      for (const cell of children(row, 'c')) {
+        const ref = cell.getAttribute('r');
+        column = ref ? columnIndex(ref) : column + 1;
+        if (column < 0 || column >= 16384) continue;
+        const type = cell.getAttribute('t');
+        const raw = children(cell, 'v')[0]?.textContent;
+        if (type === 'inlineStr') values[column] = richText(children(cell, 'is')[0]);
+        else if (raw == null || raw === '') continue;
+        else if (type === 's') values[column] = strings[Number(raw)] ?? '';
+        else if (type === 'b') values[column] = raw === '1';
+        else if (type === 'str') values[column] = decode(raw);
+        else if (type === 'd') values[column] = {isoDate: raw, display: raw.replace('T', ' ').replace(/Z$/, '')};
+        else if (type === 'e') values[column] = {error: raw, display: raw};
+        else if (Number.isFinite(Number(raw))) values[column] = readableNumber(raw, formats[Number(cell.getAttribute('s'))], date1904);
+        else values[column] = raw;
+      }
+      if (values.some(value => !noValue(value))) rows.push({line: logicalRow, values});
+    }
+    return rows.length ? {name: sheet.getAttribute('name'), file: file.name, rows} : null;
+  }))).filter(Boolean);
+}
+const xmlEscape = value => String(value).replace(/_x(?=[0-9a-f]{4}_)/gi, '_x005F_x').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, char => '_x' + char.charCodeAt(0).toString(16).padStart(4, '0') + '_')
+  .replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&apos;'})[char]);
+function columnName(index) {
+  let name = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name;
+  return name;
+}
+const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+async function writeWorkbook(headers, records, sheetName = '汇总数据') {
+  if (headers.length > 16384 || records.length > 1048575) throw Error('数据量超过单张 Excel 表的上限。');
+  const zip = new ZipPackage();
+  const formats = new Map();
+  const cellXml = (value, row, col) => {
+    if (noValue(value)) return '';
+    const address = columnName(col) + row;
+    const base = '<c r="' + address + '"' + (row === 1 ? ' s="1"' : '');
+    if (typeof value === 'number') return base + '><v>' + value + '</v></c>';
+    if (typeof value === 'boolean') return base + ' t="b"><v>' + Number(value) + '</v></c>';
+    if (value?.format) {
+      if (!formats.has(value.format)) formats.set(value.format, formats.size);
+      return base + ' s="' + (formats.get(value.format) + 2) + '"><v>' + xmlEscape(value.number) + '</v></c>';
+    }
+    if (value?.isoDate) return base + ' t="d"><v>' + xmlEscape(value.isoDate) + '</v></c>';
+    if (value?.error) return base + ' t="e"><v>' + xmlEscape(value.error) + '</v></c>';
+    return base + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(value) + '</t></is></c>';
+  };
+  const rows = [headers, ...records].map((values, i) => '<row r="' + (i + 1) + '">' + values.map((value, col) => cellXml(value, i + 1, col)).join('') + '</row>').join('');
+  const add = (name, content) => zip.add(name, declaration + content);
+  add('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+  const link = (id, type, target) => '<Relationship Id="rId' + id + '" Type="' + rel + '/' + type + '" Target="' + target + '"/>';
+  add('_rels/.rels', '<Relationships xmlns="' + pkg + '">' + link(1, 'officeDocument', 'xl/workbook.xml') + '</Relationships>');
+  add('xl/_rels/workbook.xml.rels', '<Relationships xmlns="' + pkg + '">' + link(1, 'worksheet', 'worksheets/sheet1.xml') + link(2, 'styles', 'styles.xml') + '</Relationships>');
+  add('xl/workbook.xml', '<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets><sheet name="' + xmlEscape(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  const cols = headers.map((header, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (header === '匹配说明' ? 59 : Math.max(16, Math.min(46, 2 * header.length + 3))) + '" customWidth="1"/>').join('');
+  add('xl/worksheets/sheet1.xml', '<worksheet xmlns="' + ns + '"><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + cols + '</cols><sheetData>' + rows + '</sheetData><autoFilter ref="A1:' + columnName(headers.length - 1) + (records.length + 1) + '"/></worksheet>');
+  const formatXml = Array.from(formats, ([format, i]) => '<numFmt numFmtId="' + (164 + i) + '" formatCode="' + xmlEscape(format) + '"/>').join('');
+  const xf = (numFmtId, fontId = 0, fillId = 0) => '<xf numFmtId="' + numFmtId + '" fontId="' + fontId + '" fillId="' + fillId + '" borderId="0" xfId="0" applyAlignment="1"' + (numFmtId ? ' applyNumberFormat="1"' : '') + (fillId ? ' applyFont="1" applyFill="1"' : '') + '><alignment vertical="center"/></xf>';
+  add('xl/styles.xml', '<styleSheet xmlns="' + ns + '">' + (formatXml ? '<numFmts count="' + formats.size + '">' + formatXml + '</numFmts>' : '') + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF173D34"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + (2 + formats.size) + '">' + xf(0) + xf(0, 1, 2) + Array.from(formats.values(), i => xf(164 + i)).join('') + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+  return zip.bytes();
+}
+</script>
+<script>const $ = id => document.getElementById(id);
+const palette = [
+  ['#14745e','#d2e9df','#edf8f1'], ['#32689d','#d1e1f4','#edf5ff'],
+  ['#916121','#ebdfbd','#fdf6e5'], ['#79518e','#e6d6ee','#f8f0fa'],
+  ['#a34f54','#f0d8db','#fdf0f2'], ['#496d82','#d6e4eb','#eef6f8']
+];
+const groupNames = {site:'场区',batch:'生产批次'};
+const groupAliases = {site:['场区','厂区','猪场','生产场','场名','场区名称','猪场名称'],batch:['生产批次','生产批次号','猪群批次','猪群批次号','批次','批次号']};
+const ears = ['母猪耳号','耳号','母猪编号','猪只耳号','猪只编号'];
+const state = {sheets:[], fields:new Map(), keys:[], metrics:[], target:'keys', seq:0, files:0, result:null, page:0, busy:false};
+const pageSize = 60;
+const normalizedHeader = value => String(value).normalize('NFKC').replace(/\s+/g, '');
+const isEar = value => ears.includes(normalizedHeader(value));
+const sourceName = sheet => sheet.file + ' / ' + sheet.name;
+function element(tag, value, className) {
+  const el = document.createElement(tag);
+  if (value != null) el.textContent = value;
+  if (className) el.className = className;
+  return el;
+}
+function status(id, message = '') {
+  $(id).hidden = !message;
+  $(id).textContent = message;
+}
+function color(el, sheet) {
+  const [accent,tint,pale] = palette[sheet.color % palette.length];
+  el.style.setProperty('--accent', accent);
+  el.style.setProperty('--tint', tint);
+  el.style.setProperty('--pale', pale);
+}
+function invalidate() {
+  state.result = null;
+  $('result').hidden = true;
+  status('merge-status');
+}
+function setupHeaders(sheet, line) {
+  const row = sheet.rows.find(item => item.line === line);
+  if (!row) throw Error('这一行没有列标题。');
+  const old = new Set(sheet.fields.map(field => field.id));
+  for (const id of old) state.fields.delete(id);
+  state.keys = state.keys.filter(id => !old.has(id));
+  state.metrics = state.metrics.filter(id => !old.has(id));
+  sheet.header = line;
+  sheet.group = {};
+  sheet.fields = [];
+  row.values.forEach((value, index) => {
+    const label = identifier(value);
+    if (!label) return;
+    const field = {index, label, sheet, id:sheet.id + ':' + index};
+    sheet.fields.push(field);
+    state.fields.set(field.id, field);
+  });
+  const key = sheet.fields.find(field => isEar(field.label));
+  if (key) state.keys.push(key.id);
+}
+function addSheets(sheets, fileColor) {
+  for (const input of sheets) {
+    const sheet = {...input, color:fileColor, id:++state.seq, fields:[]};
+    const firstRows = sheet.rows.slice(0, 25);
+    const header = firstRows.find(row => row.values.some(value => isEar(identifier(value))) && row.values.filter(value => !noValue(value)).length > 1)
+      ?? firstRows.find(row => row.values.some(value => isEar(identifier(value)))) ?? firstRows[0];
+    setupHeaders(sheet, header.line);
+    state.sheets.push(sheet);
+  }
+}
+function dropField(zone, id, toggle = false) {
+  const field = state.fields.get(id);
+  if (!field) return;
+  if (state[zone].includes(id)) {
+    if (!toggle) return;
+    state[zone] = state[zone].filter(value => value !== id);
+  } else {
+    if (zone === 'keys') state.keys = state.keys.filter(value => state.fields.get(value).sheet !== field.sheet);
+    const other = zone === 'keys' ? 'metrics' : 'keys';
+    state[other] = state[other].filter(value => value !== id);
+    state[zone].push(id);
+  }
+  invalidate();
+  render();
+}
+function sourceCard(sheet) {
+  const card = element('article', null, 'source');
+  color(card, sheet);
+  const title = element('div', null, 'bar');
+  title.append(element('h3', sourceName(sheet), 'filename'));
+  const header = element('label', '标题行 ', 'hint');
+  const row = element('input');
+  row.type = 'number';
+  row.value = sheet.header;
+  row.min = '1';
+  row.setAttribute('aria-label', sourceName(sheet) + ' 的标题行');
+  row.onchange = () => {
+    try {
+      setupHeaders(sheet, Number(row.value));
+      invalidate();
+      render();
+    } catch (error) {
+      status('merge-status', error.message);
+      row.value = sheet.header;
+    }
+  };
+  header.append(row);
+  title.append(header);
+  const chips = element('div', null, 'chips');
+  for (const field of sheet.fields) {
+    const chip = element('button', field.label, 'chip');
+    chip.setAttribute('aria-pressed', state.keys.includes(field.id) || state.metrics.includes(field.id));
+    chip.title = 'Excel ' + columnName(field.index) + ' 列';
+    chip.draggable = true;
+    chip.ondragstart = event => event.dataTransfer.setData('application/x-table-field', field.id);
+    chip.onclick = () => dropField(state.target, field.id, true);
+    chips.append(chip);
+  }
+  card.append(title, chips);
+  return card;
+}
+function renderZone(zone, label, empty) {
+  const node = $(zone);
+  const heading = element('h3');
+  const button = element('button', label);
+  button.setAttribute('aria-pressed', state.target === zone);
+  button.onclick = () => {state.target = zone; render(); $(zone).querySelector('button').focus();};
+  heading.append(button);
+  const chips = element('div', null, 'chips');
+  for (const id of state[zone]) {
+    const field = state.fields.get(id);
+    const chip = element('button', field.label + ' ×', 'chip picked');
+    chip.title = sourceName(field.sheet);
+    chip.setAttribute('aria-label', '移除 ' + sourceName(field.sheet) + ' 的 ' + field.label);
+    color(chip, field.sheet);
+    chip.onclick = () => dropField(zone, id, true);
+    chips.append(chip);
+  }
+  if (!state[zone].length) chips.append(element('small', empty));
+  node.classList.toggle('active', state.target === zone);
+  node.replaceChildren(heading, chips);
+}
+function activeGroups() {
+  return Object.keys(groupNames).filter(id => $(id).checked);
+}
+function participating() {
+  return state.sheets.filter(sheet => state.keys.some(id => state.fields.get(id).sheet === sheet)
+    || state.metrics.some(id => state.fields.get(id).sheet === sheet));
+}
+function groupField(sheet, group) {
+  if (Object.hasOwn(sheet.group, group)) return sheet.group[group];
+  return sheet.fields.find(field => groupAliases[group].includes(normalizedHeader(field.label)))?.index ?? '';
+}
+function renderGroups() {
+  const groups = activeGroups();
+  const rows = groups.length ? participating().map(sheet => {
+    const row = element('div', null, 'group-row');
+    row.append(element('small', sourceName(sheet), 'filename'));
+    const selects = element('div', null, 'line');
+    for (const group of groups) {
+      const label = element('label', groupNames[group] + ' ', 'hint');
+      const select = element('select');
+      select.setAttribute('aria-label', sourceName(sheet) + ' 的' + groupNames[group]);
+      select.append(new Option('选择列', ''));
+      for (const field of sheet.fields) select.append(new Option(field.label, field.index));
+      select.value = groupField(sheet, group);
+      select.onchange = () => {
+        sheet.group[group] = select.value === '' ? '' : Number(select.value);
+        invalidate();
+      };
+      label.append(select);
+      selects.append(label);
+    }
+    row.append(selects);
+    return row;
+  }) : [];
+  $('group-fields').replaceChildren(...rows);
+}
+function render() {
+  $('sources').replaceChildren(...(state.sheets.length ? state.sheets.map(sourceCard) : [element('p','导入文件后，这里会显示每张表的列标题。','empty hint')]));
+  renderZone('keys','基准数据','每张参与合并的表选择一个匹配字段，例如耳号。');
+  renderZone('metrics','汇总数据','按输出顺序添加字段，例如受孕与否、产仔数。');
+  renderGroups();
+  $('clear').hidden = !state.sheets.length;
+  $('clear').disabled = state.busy;
+  $('merge').disabled = state.busy || !state.keys.length || !state.metrics.length;
+  $('choose').disabled = state.busy;
+  $('sample').disabled = state.busy;
+}
+function resetFields() {
+  state.sheets = [];
+  state.fields.clear();
+  state.keys = [];
+  state.metrics = [];
+  state.files = 0;
+  state.target = 'keys';
+  $('site').checked = false;
+  $('batch').checked = false;
+  $('key-title').value = '母猪耳号';
+  invalidate();
+  status('import-status');
+}
+async function loadFiles(files) {
+  if (!files.length || state.busy) return;
+  state.busy = true;
+  invalidate();
+  render();
+  status('import-status','正在读取 Excel…');
+  const failures = [];
+  for (const file of files) {
+    try {
+      const sheets = await readWorkbook(file);
+      if (!sheets.length) throw Error('没有找到包含数据的工作表。');
+      addSheets(sheets, state.files++);
+    } catch (error) {
+      failures.push(file.name + '：' + error.message);
+    }
+  }
+  state.busy = false;
+  state.target = state.keys.length ? 'metrics' : 'keys';
+  status('import-status', failures.join('\n'));
+  render();
+}
+function uniqueHeaders(keyTitle, groups, metrics) {
+  const headers = [keyTitle, ...groups.map(group => groupNames[group])];
+  const names = new Set([...headers, '匹配说明']);
+  for (const field of metrics) {
+    let label = field.label;
+    if (names.has(label)) label += '（' + field.sheet.file + ' / ' + field.sheet.name + '）';
+    const candidate = label;
+    for (let n = 2; names.has(label); n++) label = candidate + ' #' + n;
+    names.add(label);
+    headers.push(label);
+  }
+  return headers.concat('匹配说明');
+}
+function mergeSheets() {
+  const sheets = participating();
+  const keys = new Map(state.keys.map(id => {
+    const field = state.fields.get(id);
+    return [field.sheet, field];
+  }));
+  const metrics = state.metrics.map(id => state.fields.get(id));
+  const groups = activeGroups();
+  const missingKeys = sheets.filter(sheet => !keys.has(sheet));
+  if (missingKeys.length) throw Error('请为这些表选择基准字段：\n' + missingKeys.map(sourceName).join('\n'));
+  const missingGroups = sheets.filter(sheet => groups.some(group => groupField(sheet, group) === ''));
+  if (missingGroups.length) throw Error('请为这些表指定分组列：\n' + missingGroups.map(sourceName).join('\n'));
+  const all = new Map();
+  const skipped = [];
+  for (const sheet of sheets) {
+    const omitted = [];
+    const groupColumns = groups.map(group => groupField(sheet, group));
+    for (const row of sheet.rows) {
+      if (row.line <= sheet.header) continue;
+      const ear = identifier(row.values[keys.get(sheet).index]);
+      const groupValues = groupColumns.map(col => identifier(row.values[col]));
+      if (!ear || groupValues.some(value => !value)) {
+        omitted.push(row.line);
+        continue;
+      }
+      const identity = JSON.stringify([ear, ...groupValues]);
+      if (!all.has(identity)) all.set(identity, {parts:[ear, ...groupValues], sources:new Map()});
+      const entry = all.get(identity);
+      if (!entry.sources.has(sheet)) entry.sources.set(sheet, {values:row.values, lines:[]});
+      entry.sources.get(sheet).lines.push(row.line);
+    }
+    if (omitted.length) skipped.push(sourceName(sheet) + ' 有 ' + omitted.length + ' 行缺少耳号或分组值，已跳过（行 ' + omitted.slice(0, 8).join('、') + (omitted.length > 8 ? ' 等' : '') + '）。');
+  }
+  if (!all.size) throw Error('没有可汇总的记录。请检查标题行和匹配字段。');
+  const values = [];
+  let flagged = 0;
+  for (const item of all.values()) {
+    const issues = [];
+    for (const sheet of sheets) {
+      const src = item.sources.get(sheet);
+      if (!src) issues.push('缺少记录：' + sourceName(sheet));
+      else if (src.lines.length > 1) issues.push('耳号重复：' + sourceName(sheet) + '（行 ' + src.lines.join('、') + '）');
+    }
+    const blanks = new Map();
+    const line = metrics.map(field => {
+      const src = item.sources.get(field.sheet);
+      if (!src || src.lines.length > 1) return null;
+      const value = src.values[field.index];
+      if (!noValue(value)) return value;
+      if (!blanks.has(field.sheet)) blanks.set(field.sheet, []);
+      blanks.get(field.sheet).push(field.label);
+      return null;
+    });
+    for (const [sheet, fields] of blanks) issues.push('原表空白：' + sourceName(sheet) + '（' + fields.join('、') + '）');
+    if (issues.length) flagged++;
+    values.push([...item.parts, ...line, issues.join('；')]);
+  }
+  const headers = uniqueHeaders($('key-title').value.trim() || '母猪耳号', groups, metrics);
+  return {headers, values, skipped, flagged};
+}
+function showPage() {
+  const {headers, values} = state.result;
+  const thead = element('thead');
+  const head = element('tr');
+  for (const name of headers) head.append(element('th', name));
+  thead.append(head);
+  const tbody = element('tbody');
+  for (const valuesRow of values.slice(state.page * pageSize, (state.page + 1) * pageSize)) {
+    const line = element('tr');
+    valuesRow.forEach((value, index) => {
+      const missing = noValue(value) && index !== valuesRow.length - 1;
+      line.append(element('td', display(value), missing ? 'table-blank' : ''));
+    });
+    tbody.append(line);
+  }
+  $('preview').replaceChildren(thead, tbody);
+  const pages = Math.ceil(values.length / pageSize);
+  $('page-number').textContent = '第 ' + (state.page + 1) + ' / ' + pages + ' 页';
+  $('prev').disabled = state.page === 0;
+  $('next').disabled = state.page + 1 === pages;
+}
+function preview() {
+  try {
+    state.result = mergeSheets();
+    state.page = 0;
+    const {values, flagged, skipped} = state.result;
+    $('stats').textContent = values.length + ' 条汇总记录，' + flagged + ' 条有匹配说明';
+    status('result-status', skipped.join('\n'));
+    status('merge-status');
+    $('result').hidden = false;
+    showPage();
+    $('result').scrollIntoView({block:'nearest'});
+  } catch (error) {
+    invalidate();
+    status('merge-status', error.message);
+  }
+}
+async function download() {
+  const button = $('export');
+  const result = state.result;
+  button.disabled = true;
+  try {
+    const bytes = await writeWorkbook(result.headers, result.values);
+    const href = URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const link = element('a');
+    link.href = href;
+    link.download = '生产数据汇总.xlsx';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 30000);
+  } catch (error) {
+    status('result-status', [...result.skipped, '下载失败：' + error.message].join('\n'));
+  } finally {
+    button.disabled = false;
+  }
+}
+async function sample() {
+  const files = await Promise.all([
+    ['配怀示例.xlsx', ['母猪耳号','受孕与否','场区','生产批次'], [['0012','是','一场','A01'],['0034','否','一场','A01'],['0056','是','一场','A01'],['0012','否','二场','A01']]],
+    ['分娩示例.xlsx', ['耳号','产仔数','场区','生产批次'], [['0056',null,'一场','A01'],['0012',12,'一场','A01'],['0078',0,'一场','A01'],['0012',9,'二场','A01']]]
+  ].map(async ([name, headers, rows]) => new File([await writeWorkbook(headers, rows, '明细')], name)));
+  resetFields();
+  await loadFiles(files);
+  $('site').checked = true;
+  $('batch').checked = true;
+  $('group').open = true;
+  state.metrics = Array.from(state.fields.values()).filter(field => ['受孕与否','产仔数'].includes(field.label)).map(field => field.id);
+  render();
+  preview();
+}
+$('choose').onclick = () => $('files').click();
+$('files').onchange = event => { void loadFiles(Array.from(event.target.files)); event.target.value = ''; };
+$('import').ondragover = event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); };
+$('import').ondrop = event => { event.preventDefault(); void loadFiles(Array.from(event.dataTransfer.files)); };
+$('sample').onclick = () => { sample().catch(error => status('import-status', error.message)); };
+$('clear').onclick = () => { resetFields(); render(); };
+$('merge').onclick = preview;
+$('export').onclick = download;
+$('key-title').oninput = invalidate;
+for (const id of Object.keys(groupNames)) $(id).onchange = () => { invalidate(); renderGroups(); };
+for (const zone of ['keys','metrics']) {
+  $(zone).ondragover = event => {
+    if (!event.dataTransfer.types.includes('application/x-table-field')) return;
+    event.preventDefault();
+    $(zone).classList.add('over');
+  };
+  $(zone).ondragleave = event => { if (!$(zone).contains(event.relatedTarget)) $(zone).classList.remove('over'); };
+  $(zone).ondrop = event => {
+    event.preventDefault();
+    $(zone).classList.remove('over');
+    dropField(zone, event.dataTransfer.getData('application/x-table-field'));
+  };
+}
+$('prev').onclick = () => { state.page--; showPage(); };
+$('next').onclick = () => { state.page++; showPage(); };
+render();
+</script>
+</body>
+</html>
